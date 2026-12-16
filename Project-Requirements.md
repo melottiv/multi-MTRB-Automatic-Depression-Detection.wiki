@@ -66,19 +66,41 @@ Groups of three must additionally investigate at least one alternative MIL strat
 
 Use the **DAIC-WOZ dataset** for all experiments.
 
+The dataset contains 189 clinical interviews, each corresponding to a different participant. Each interview includes a transcript of the interaction between the participant and a virtual interviewer (Ellie).
+
+The target is binary depression classification at the participant level, based on the PHQ-8 questionnaire. The commonly used threshold is a PHQ-8 score of 10 or higher for the depressed class.
+
 You must document the preprocessing pipeline, including:
 
 - Transcript loading and preprocessing.
+- Identification and extraction of participant utterances.
 - Handling of missing or invalid utterances.
 - Interview segmentation.
-- Construction of bags and their corresponding labels.
+- Construction of bags and their corresponding participant-level labels.
 - Handling of class imbalance, if necessary.
 
-Use the official dataset partitions whenever available and follow the evaluation protocol described in the original paper as closely as possible.
+**Official data partitions**
 
-**Important:** All instances belonging to the same participant must remain in the same data partition. Never split individual utterances or segments independently across training, validation and test sets, as this would introduce data leakage.
+The standard DAIC-WOZ release provides the following partitions:
 
-The test set must only be used for final evaluation, not for hyperparameter tuning or model selection.
+| Partition | Number of participants | Intended use |
+|---|---:|---|
+| Training | 107 | Model training and hyperparameter tuning |
+| Development | 35 | Independent final evaluation |
+| Test | 47 | Not used in the standard evaluation, as depression labels are not normally publicly available |
+
+The recommended evaluation protocol is:
+
+1. Use the official training partition for model training and hyperparameter tuning, using 5-fold cross-validation.
+2. Select the best hyperparameters using only the training partition.
+3. Retrain the selected model using the complete training partition.
+4. Evaluate the final model on the official development partition, which must remain untouched during training and hyperparameter selection.
+
+The official test partition must not be used unless a version with verified ground-truth labels is explicitly available. If such a version is used, clearly document its source and the evaluation protocol.
+
+**Important:** All instances belonging to the same participant must remain in the same data partition. Never split individual utterances or segments independently across training, validation and development sets, as this would introduce data leakage.
+
+The same participant-level partitions and evaluation protocol must be used for all model configurations being compared.
 
 ### Hyperparameter tuning and model evaluation
 
@@ -91,10 +113,16 @@ Examples include:
 - Number of training epochs.
 - Maximum sequence length.
 - Number of instances per bag.
-- MIL pooling strategy and related parameters.
+- MIL pooling parameters.
 - Classification threshold.
 
-Use an appropriate validation strategy to select hyperparameters.
+Use **5-fold cross-validation on the official training partition** for hyperparameter selection. The official development partition must not be used for tuning or model selection.
+
+For models that require preprocessing steps that learn parameters from data (e.g. feature normalization or dimensionality reduction), these operations must be fitted independently within each training fold.
+
+The classification threshold must also be selected using training data only, for example through cross-validation. Never optimize the threshold on the development partition.
+
+After hyperparameter selection, retrain the model on the complete training partition and evaluate it on the official development partition.
 
 Report performance using appropriate classification metrics, including:
 
@@ -106,7 +134,10 @@ Report performance using appropriate classification metrics, including:
 
 Pay particular attention to class imbalance: accuracy alone is not sufficient to assess model performance.
 
-The classification threshold should be selected using validation data, never the test set.
+The development partition is relatively small (35 participants). Results should therefore be interpreted cautiously, and uncertainty estimates should be reported where appropriate.
+
+For confidence intervals, consider bootstrap resampling at the participant level. Avoid treating cross-validation fold scores as independent observations when computing confidence intervals.
+
 
 ### Model extensions and ablation studies
 
